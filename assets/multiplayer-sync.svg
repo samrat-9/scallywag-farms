@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 150" width="880" height="150">
+  <rect width="880" height="150" rx="14" fill="#0d1326" stroke="#2c3e66" stroke-width="1.5"/>
+  <g transform="translate(24,25)">
+    <rect width="220" height="100" rx="10" fill="#162244" stroke="#60a5fa" stroke-width="1.5"/>
+    <text x="110" y="34" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#93c5fd">👩‍🌾 Host / Guest Client</text>
+    <text x="110" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#cbd5e1">mpBroadcast() every 300ms</text>
+    <text x="110" y="76" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#cbd5e1">_rx / _ry 60fps interpolation</text>
+  </g>
+  <line x1="252" y1="75" x2="322" y2="75" stroke="#ffd54f" stroke-width="2.5" stroke-dasharray="5,4"/>
+  <g transform="translate(330,25)">
+    <rect width="220" height="100" rx="10" fill="#1e1b3a" stroke="#fbbf24" stroke-width="1.5"/>
+    <text x="110" y="34" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#fde68a">🔥 Firebase Realtime DB</text>
+    <text x="110" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#cbd5e1">worlds/{ROOM_CODE}/...</text>
+    <text x="110" y="76" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#cbd5e1">Validated by database.rules.json</text>
+  </g>
+  <line x1="558" y1="75" x2="628" y2="75" stroke="#34d399" stroke-width="2.5" stroke-dasharray="5,4"/>
+  <g transform="translate(636,25)">
+    <rect width="220" height="100" rx="10" fill="#122b26" stroke="#34d399" stroke-width="1.5"/>
+    <text x="110" y="34" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="#6ee7b7">🤝 Co-op World</text>
+    <text x="110" y="58" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#cbd5e1">+10% Co-op Sell Bonus</text>
+    <text x="110" y="76" text-anchor="middle" font-family="Arial, sans-serif" font-size="11" fill="#cbd5e1">Trade · Duel · Bounty · Warp</text>
+  </g>
+</svg>
