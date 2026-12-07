@@ -1,0 +1,293 @@
+{
+  // Scallywag Farms - Realtime Database rules
+  //
+  // Console: Realtime Database -> Rules -> paste -> Publish
+  // CLI:     save as database.rules.json, then `firebase deploy --only database`
+  //
+  // These match the game as it is today (no Firebase Auth). Player IDs are the
+  // self-generated "p_xxxxxxxx" values from localStorage, so rules can check the
+  // SHAPE, SIZE and LOCATION of every write, but cannot check WHO is writing.
+  // If you add a synced field to the game, add it here too (unknown fields are rejected).
+
+  "rules": {
+    // Closed by default. Nothing outside the paths below is readable or writable,
+    // and "worlds" itself can't be listed, so room codes can't be enumerated.
+    ".read": false,
+    ".write": false,
+
+    // -------------------------------------------------------------
+    // leaderboard/{uid}
+    // -------------------------------------------------------------
+    "leaderboard": {
+      ".read": true,
+      ".indexOn": ["money"],
+      "$uid": {
+        ".write": "$uid.matches(/^p_[A-Za-z0-9-]{1,12}$/)",
+        ".validate": "newData.hasChildren(['name', 'money', 'level', 'day', 'updatedAt'])",
+        "name":      { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,30}$/)" },
+        "money":     { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000000" },
+        "level":     { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000" },
+        "day":       { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000" },
+        "worldCode": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{6}$/)" },
+        "updatedAt": { ".validate": "newData.isNumber()" },
+        "$other":    { ".validate": false }
+      }
+    },
+
+    // -------------------------------------------------------------
+    // worlds/{roomCode}/...   (room code = 6 uppercase letters/digits)
+    // No .read/.write at the room level on purpose: a whole room can't be
+    // listed or wiped in one call, only the specific branches below are open.
+    // -------------------------------------------------------------
+    "worlds": {
+      "$room": {
+
+        // -- meta: host heartbeat --------------------------------
+        "meta": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          ".write": "$room.matches(/^[A-Z0-9]{6}$/) && newData.exists()",
+          ".validate": "newData.hasChildren(['hostOnline', 'lastHostBeat'])",
+          "hostUid":      { ".validate": "newData.isString() && newData.val().matches(/^p_[A-Za-z0-9-]{1,12}$/)" },
+          "hostOnline":   { ".validate": "newData.isBoolean()" },
+          "lastHostBeat": { ".validate": "newData.isNumber()" },
+          "$other":       { ".validate": false }
+        },
+
+        // -- world: date / season / weather ----------------------
+        "world": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          ".write": "$room.matches(/^[A-Z0-9]{6}$/) && newData.exists()",
+          ".validate": "newData.hasChildren(['year', 'month', 'day', 'season', 'weather', 'forecast', 'gameTime', 'updatedAt'])",
+          "year":      { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000" },
+          "month":     { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 11" },
+          "day":       { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 31" },
+          "season":    { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3" },
+          "weather":   { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "forecast":  { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "gameTime":  { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+          "updatedAt": { ".validate": "newData.isNumber()" },
+          "$other":    { ".validate": false }
+        },
+
+        // -- farm: sparse tile map, keys are "x_y" ---------------
+        "farm": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          ".write": "$room.matches(/^[A-Z0-9]{6}$/)",
+          ".validate": "newData.hasChildren()",
+          "$xy": {
+            ".validate": "$xy.matches(/^[0-9]{1,3}_[0-9]{1,3}$/) && newData.hasChildren(['tilled', 'watered', 'scarecrow', 'fence', 'hasRock', 'hasWeed', 'wilted'])",
+            "tilled":    { ".validate": "newData.isBoolean()" },
+            "watered":   { ".validate": "newData.isBoolean()" },
+            "scarecrow": { ".validate": "newData.isBoolean()" },
+            "fence":     { ".validate": "newData.isBoolean()" },
+            "hasRock":   { ".validate": "newData.isBoolean()" },
+            "hasWeed":   { ".validate": "newData.isBoolean()" },
+            "wilted":    { ".validate": "newData.isBoolean()" },
+            "sprinkler": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{1,16}$/)" },
+            "crop": {
+              ".validate": "newData.hasChild('type')",
+              "type":             { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{1,24}$/)" },
+              "daysGrown":        { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+              "calendarDays":     { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+              "isGolden":         { ".validate": "newData.isBoolean()" },
+              "fertilized":       { ".validate": "newData.isBoolean()" },
+              "goldenFertilized": { ".validate": "newData.isBoolean()" },
+              "$other":           { ".validate": false }
+            },
+            "forage": {
+              ".validate": "newData.hasChild('type')",
+              "type":   { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{1,24}$/)" },
+              "$other": { ".validate": "newData.isBoolean() || newData.isNumber() || (newData.isString() && newData.val().length <= 24)" }
+            },
+            "$other": { ".validate": false }
+          }
+        },
+
+        // -- blueprint: sparse plan map, "x_y" -> item key --------
+        "blueprint": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          ".write": "$room.matches(/^[A-Z0-9]{6}$/)",
+          ".validate": "newData.hasChildren()",
+          "$xy": { ".validate": "$xy.matches(/^[0-9]{1,3}_[0-9]{1,3}$/) && newData.isString() && newData.val().matches(/^[a-z0-9_]{1,24}$/)" }
+        },
+
+        // -- players/{uid}: live position, tool, emote, house ----
+        "players": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          "$uid": {
+            ".write": "$room.matches(/^[A-Z0-9]{6}$/) && $uid.matches(/^p_[A-Za-z0-9-]{1,12}$/)",
+            ".validate": "newData.hasChildren(['name', 'x', 'y', 'facing', 'level', 'inHouse', 't'])",
+            "name":    { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,30}$/)" },
+            "x":       { ".validate": "newData.isNumber() && newData.val() >= -50 && newData.val() <= 1000" },
+            "y":       { ".validate": "newData.isNumber() && newData.val() >= -50 && newData.val() <= 1000" },
+            "facing":  { ".validate": "newData.isString() && newData.val().matches(/^[a-z_-]{1,12}$/)" },
+            "tool":    { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{1,24}$/)" },
+            "level":   { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" },
+            "inHouse": { ".validate": "newData.isBoolean()" },
+            "t":       { ".validate": "newData.isNumber()" },
+            "emote": {
+              ".validate": "newData.hasChildren(['e', 't'])",
+              "e":      { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,16}$/)" },
+              "t":      { ".validate": "newData.isNumber()" },
+              "$other": { ".validate": false }
+            },
+            "houseSnapshot": {
+              ".validate": "newData.hasChildren(['level', 'furnitureCount'])",
+              "level":          { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20" },
+              "roommate":       { ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,24}$/)" },
+              "furnitureCount": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
+              "$other":         { ".validate": false }
+            },
+            "$other": { ".validate": false }
+          }
+        },
+
+        // -- trades/{uidA__uidB}: two-player trade sessions ------
+        "trades": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          "$pairKey": {
+            ".write": "$room.matches(/^[A-Z0-9]{6}$/) && $pairKey.matches(/^p_[A-Za-z0-9-]{1,12}__p_[A-Za-z0-9-]{1,12}$/)",
+            ".validate": "newData.hasChildren(['players', 'initiator', 'status', 'offers', 'updatedAt'])",
+            "players": {
+              "$uid": { ".validate": "($pairKey.beginsWith($uid + '__') || $pairKey.endsWith('__' + $uid)) && newData.isString() && newData.val().matches(/^[^<>]{1,30}$/)" }
+            },
+            "initiator": { ".validate": "newData.isString() && ($pairKey.beginsWith(newData.val() + '__') || $pairKey.endsWith('__' + newData.val()))" },
+            "status":    { ".validate": "newData.isString() && newData.val().matches(/^(pending|active|executing|completed|cancelled)$/)" },
+            "offers": {
+              "$uid": {
+                ".validate": "($pairKey.beginsWith($uid + '__') || $pairKey.endsWith('__' + $uid)) && newData.hasChildren(['money', 'ready'])",
+                "money": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000000" },
+                "ready": { ".validate": "newData.isBoolean()" },
+                "items": { "$item": { ".validate": "$item.matches(/^[a-z0-9_]{1,24}(@[a-z_]{1,16})?$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000" } },
+                "avail": { "$item": { ".validate": "$item.matches(/^[a-z0-9_]{1,24}(@[a-z_]{1,16})?$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000" } },
+                "$other": { ".validate": false }
+              }
+            },
+            "result": {
+              "$uid": {
+                ".validate": "($pairKey.beginsWith($uid + '__') || $pairKey.endsWith('__' + $uid)) && newData.hasChild('gainMoney')",
+                "gainMoney": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 2000000000000000" },
+                "gain":      { "$item": { ".validate": "$item.matches(/^[a-z0-9_]{1,24}(@[a-z_]{1,16})?$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000" } },
+                "$other":    { ".validate": false }
+              }
+            },
+            "updatedAt":   { ".validate": "newData.isNumber()" },
+            "completedAt": { ".validate": "newData.isNumber()" },
+            "$other":      { ".validate": false }
+          }
+        },
+
+        // -- duels/{uidA__uidB}: two-player timed races ----------
+        "duels": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          "$pairKey": {
+            ".write": "$room.matches(/^[A-Z0-9]{6}$/) && $pairKey.matches(/^p_[A-Za-z0-9-]{1,12}__p_[A-Za-z0-9-]{1,12}$/)",
+            ".validate": "newData.hasChildren(['players', 'initiator', 'type', 'status', 'scores', 'updatedAt'])",
+            "players": {
+              "$uid": { ".validate": "($pairKey.beginsWith($uid + '__') || $pairKey.endsWith('__' + $uid)) && newData.isString() && newData.val().matches(/^[^<>]{1,30}$/)" }
+            },
+            "initiator": { ".validate": "newData.isString() && ($pairKey.beginsWith(newData.val() + '__') || $pairKey.endsWith('__' + newData.val()))" },
+            "type":      { ".validate": "newData.isString() && newData.val().matches(/^[a-z_]{1,24}$/)" },
+            "status":    { ".validate": "newData.isString() && newData.val().matches(/^(pending|active|executing|completed|cancelled)$/)" },
+            "scores": {
+              "$uid": { ".validate": "($pairKey.beginsWith($uid + '__') || $pairKey.endsWith('__' + $uid)) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000" }
+            },
+            "winner": { ".validate": "newData.isString() && ($pairKey.beginsWith(newData.val() + '__') || $pairKey.endsWith('__' + newData.val()))" },
+            "result": {
+              "$uid": {
+                ".validate": "($pairKey.beginsWith($uid + '__') || $pairKey.endsWith('__' + $uid)) && newData.hasChildren(['won', 'reward'])",
+                "won":    { ".validate": "newData.isBoolean()" },
+                "reward": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000" },
+                "$other": { ".validate": false }
+              }
+            },
+            "startedAt":   { ".validate": "newData.isNumber()" },
+            "updatedAt":   { ".validate": "newData.isNumber()" },
+            "completedAt": { ".validate": "newData.isNumber()" },
+            "$other":      { ".validate": false }
+          }
+        },
+
+        // -- bounty: one shared co-op objective per room ---------
+        "bounty": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          ".write": "$room.matches(/^[A-Z0-9]{6}$/) && newData.exists()",
+          ".validate": "newData.hasChildren(['templateId', 'title', 'items', 'reward', 'startedAt', 'expiresAt', 'status'])",
+          "templateId": { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{1,32}$/)" },
+          "title":      { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,80}$/)" },
+          "desc":       { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,300}$/)" },
+          "items": {
+            "$i": {
+              ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.hasChildren(['key', 'need'])",
+              "key":    { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{1,24}(@[a-z_]{1,16})?$/)" },
+              "label":  { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,40}$/)" },
+              "emoji":  { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,16}$/)" },
+              "need":   { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000" },
+              "$other": { ".validate": false }
+            }
+          },
+          "donated": {
+            "$item": { ".validate": "$item.matches(/^[a-z0-9_]{1,24}(@[a-z_]{1,16})?$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000" }
+          },
+          "contributors": {
+            "$uid": {
+              ".validate": "$uid.matches(/^p_[A-Za-z0-9-]{1,12}$/) && newData.hasChildren(['name', 'total'])",
+              "name":   { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,30}$/)" },
+              "total":  { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000" },
+              "$other": { ".validate": false }
+            }
+          },
+          "claimed": {
+            "$uid": { ".validate": "$uid.matches(/^p_[A-Za-z0-9-]{1,12}$/) && newData.isBoolean()" }
+          },
+          "reward": {
+            "money":  { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000" },
+            "items":  { "$item": { ".validate": "$item.matches(/^[a-z0-9_]{1,24}(@[a-z_]{1,16})?$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000" } },
+            "$other": { ".validate": false }
+          },
+          "startedAt":     { ".validate": "newData.isNumber()" },
+          "expiresAt":     { ".validate": "newData.isNumber()" },
+          "status":        { ".validate": "newData.isString() && newData.val().matches(/^(active|expired|completed)$/)" },
+          "startedBy":     { ".validate": "newData.isString() && newData.val().matches(/^p_[A-Za-z0-9-]{1,12}$/)" },
+          "startedByName": { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,30}$/)" },
+          "$other":        { ".validate": false }
+        },
+
+        // -- gifts/{recipientUid}/{pushId}: one-way mailbox ------
+        // Read is limited to one recipient's inbox at a time (no listing every inbox).
+        // Write is per-gift, so a whole inbox can't be wiped in one call.
+        "gifts": {
+          "$uid": {
+            ".read": "$room.matches(/^[A-Z0-9]{6}$/) && $uid.matches(/^p_[A-Za-z0-9-]{1,12}$/)",
+            "$giftId": {
+              ".write": "$room.matches(/^[A-Z0-9]{6}$/) && $uid.matches(/^p_[A-Za-z0-9-]{1,12}$/)",
+              ".validate": "$giftId.matches(/^[A-Za-z0-9_-]{20}$/) && newData.hasChildren(['from', 'fromName', 'money', 'sentAt'])",
+              "from":     { ".validate": "newData.isString() && newData.val().matches(/^p_[A-Za-z0-9-]{1,12}$/)" },
+              "fromName": { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,30}$/)" },
+              "money":    { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000000000" },
+              "sentAt":   { ".validate": "newData.isNumber()" },
+              "item":     { ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_]{1,24}(@[a-z_]{1,16})?$/)" },
+              "qty":      { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 1000000" },
+              "$other":   { ".validate": false }
+            }
+          }
+        },
+
+        // -- chat/{pushId}: append-only log ----------------------
+        // Messages can be added but never edited or deleted from the client.
+        "chat": {
+          ".read": "$room.matches(/^[A-Z0-9]{6}$/)",
+          "$msgId": {
+            ".write": "$room.matches(/^[A-Z0-9]{6}$/) && !data.exists() && newData.exists()",
+            ".validate": "$msgId.matches(/^[A-Za-z0-9_-]{20}$/) && newData.hasChildren(['uid', 'name', 'text', 't'])",
+            "uid":    { ".validate": "newData.isString() && newData.val().matches(/^p_[A-Za-z0-9-]{1,12}$/)" },
+            "name":   { ".validate": "newData.isString() && newData.val().matches(/^[^<>]{1,30}$/)" },
+            "text":   { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300" },
+            "t":      { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        }
+      }
+    }
+  }
+}
